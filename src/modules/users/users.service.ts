@@ -29,6 +29,48 @@ function publicIdFromUrl(url: string): string | null {
   return tanpaVersi.replace(/\.[a-z0-9]+$/i, '')
 }
 
+/**
+ * Simpan foto KTP dan foto selfie memegang KTP.
+ *
+ * Dipisah dari registrasi karena unggahan berkas memakai multipart, sedangkan
+ * registrasi mengirim JSON. Aplikasi memanggil endpoint ini tepat setelah akun
+ * dibuat, dan pengguna masih bisa melengkapinya nanti lewat profil.
+ */
+export async function replaceKtp(
+  userId: string,
+  ktp: Express.Multer.File,
+  selfie: Express.Multer.File,
+): Promise<UserRow> {
+  const ktpType = assertRealImage(ktp)
+  const selfieType = assertRealImage(selfie)
+
+  const lama = await query<{ ktp_storage_key: string | null; ktp_selfie_storage_key: string | null }>(
+    'SELECT ktp_storage_key, ktp_selfie_storage_key FROM users WHERE id = $1',
+    [userId],
+  )
+
+  const savedKtp = await saveFile(ktp.buffer, 'ktp', ktpType.ext)
+  const savedSelfie = await saveFile(selfie.buffer, 'ktp-selfie', selfieType.ext)
+
+  const { rows } = await query<UserRow>(
+    `UPDATE users
+        SET ktp_url = $2, ktp_storage_key = $3,
+            ktp_selfie_url = $4, ktp_selfie_storage_key = $5,
+            updated_at = now()
+      WHERE id = $1
+      RETURNING ${USER_COLUMNS}`,
+    [userId, savedKtp.url, savedKtp.key, savedSelfie.url, savedSelfie.key],
+  )
+
+  // Berkas lama baru dihapus setelah baris berhasil diperbarui.
+  const oldKtp = lama.rows[0]?.ktp_storage_key
+  const oldSelfie = lama.rows[0]?.ktp_selfie_storage_key
+  if (oldKtp) await deleteFile(oldKtp)
+  if (oldSelfie) await deleteFile(oldSelfie)
+
+  return rows[0] as UserRow
+}
+
 export async function replaceAvatar(
   userId: string,
   file: Express.Multer.File,
