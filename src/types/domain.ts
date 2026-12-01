@@ -19,6 +19,9 @@ export type RoomStatus = 'AVAILABLE' | 'RESERVED' | 'OCCUPIED' | 'MAINTENANCE' |
 export type VerificationStatus = 'pending' | 'approved' | 'rejected'
 
 /** Pengguna yang sedang login, hasil `loadUser` pada middleware auth. */
+export type Gender = 'pria' | 'wanita'
+export type Occupation = 'mahasiswa' | 'karyawan' | 'wirausaha'
+
 export interface UserRow {
   id: string
   full_name: string
@@ -28,6 +31,13 @@ export interface UserRow {
   role: Role
   account_status: AccountStatus
   created_at: Date
+  gender: Gender | null
+  emergency_contact_name: string | null
+  emergency_contact_relation: string | null
+  emergency_contact_phone: string | null
+  occupation: Occupation | null
+  ktp_url: string | null
+  ktp_selfie_url: string | null
 }
 
 /** Satu entri pada `errors` respons 422. */
